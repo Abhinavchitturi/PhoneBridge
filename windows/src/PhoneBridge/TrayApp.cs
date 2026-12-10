@@ -145,8 +145,6 @@ internal sealed partial class TrayApp : ApplicationContext
         {
             _callCard = new CallCard((t, f) => _link.SendAsync(t, f))
             {
-                PhoneName = () => _phoneName,
-                Note = (title, body) => _toasts.Info(title, body),
                 Ended = (name, number, seconds) =>
                 {
                     if (number == null) return;
@@ -251,7 +249,7 @@ internal sealed partial class TrayApp : ApplicationContext
                 new ToolStripSeparator(),
                 open,
                 new ToolStripMenuItem("Messages, Photos & Calls…", null, (_, _) => OpenPhone("messages")),
-                new ToolStripMenuItem("Show phone screen", null, (_, _) => Mirror(null)),
+                new ToolStripMenuItem("Show phone screen", null, (_, _) => Mirror()),
                 new ToolStripSeparator(),
                 _ring, _sendFiles,
                 new ToolStripMenuItem("Open received files", null, (_, _) => Shell.Reveal(_transfers.Folder)),
@@ -882,7 +880,6 @@ internal sealed partial class TrayApp : ApplicationContext
     {
         _link.Dispose();
         _control.Stop();
-        _streamer?.StopAll();
         _mic?.Stop();
         _input.ReleaseModifiers();
         _tray.Visible = false;

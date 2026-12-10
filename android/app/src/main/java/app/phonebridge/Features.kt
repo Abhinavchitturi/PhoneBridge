@@ -287,40 +287,6 @@ object Ringer {
     }
 }
 
-/** Launchable apps (name + icon) for the Mac's Apps window. */
-object AppList {
-    fun send(ctx: Context) {
-        val pm = ctx.packageManager
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = org.json.JSONArray()
-        pm.queryIntentActivities(launcher, 0)
-            .distinctBy { it.activityInfo.packageName }
-            .filter { it.activityInfo.packageName != ctx.packageName }
-            .map { it to it.loadLabel(pm).toString() }
-            .sortedBy { it.second.lowercase() }
-            .forEach { (info, name) ->
-                apps.put(
-                    JSONObject().put("pkg", info.activityInfo.packageName).put("name", name)
-                        .put("icon", Icons.png(info.loadIcon(pm), 72))
-                )
-            }
-        Link.send(JSONObject().put("t", "apps").put("apps", apps))
-    }
-}
-
-object Icons {
-    fun png(d: android.graphics.drawable.Drawable, size: Int): String? = try {
-        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, size, size)
-        d.draw(android.graphics.Canvas(bmp))
-        val out = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-        Crypto.b64e(out.toByteArray())
-    } catch (e: Exception) {
-        null
-    }
-}
-
 object Sms {
     fun send(ctx: Context, to: String, text: String) {
         if (!SmsSwitch.on(ctx)) {

@@ -9,7 +9,7 @@ struct PhoneBridgeApp: App {
 
     var body: some Scene {
         Window("PhoneBridge", id: "main") {
-            MainView(bridge: bridge, streamer: bridge.streamer)
+            MainView(bridge: bridge)
         }
         .windowResizability(.contentSize)
 
@@ -17,11 +17,6 @@ struct PhoneBridgeApp: App {
             PhoneView(store: bridge.phone, bridge: bridge)
         }
         .defaultSize(width: 1340, height: 780)
-
-        Window("Phone Apps", id: "apps") {
-            AppsView(bridge: bridge, streamer: bridge.streamer)
-        }
-        .defaultSize(width: 620, height: 520)
 
         Window("Type on Phone", id: "type") {
             TypeOnPhoneView(bridge: bridge)
@@ -86,7 +81,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
-            Bridge.shared.streamer.stopAll()
             Bridge.shared.mac.stopFinding() // never leave the Mac stuck at full volume
         }
         Transfers.wipePhotoCache()
@@ -99,10 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class UIState: ObservableObject {
     static let shared = UIState()
-    @Published var showSetup = false
     @Published var showSettings = false
-    @Published var hostPort = ""
-    @Published var code = ""
     @Published var search = ""
     @Published var phoneText = ""
     @Published var replyDrafts: [String: String] = [:]
@@ -168,7 +159,6 @@ final class Bridge: ObservableObject {
     private var switchTimeout: DispatchWorkItem?
     private var phoneNoteClear: DispatchWorkItem?
     private var pairingAlert: NSAlert?
-    @Published var apps: [PhoneApp] = []
     @Published var nowPlaying: NowPlaying?
     @Published var phoneDnd = false
     @Published var reconnecting = false
@@ -178,7 +168,6 @@ final class Bridge: ObservableObject {
     let history = NotificationHistory()
     let clipboard = ClipboardSync()
     let transfers = Transfers()
-    let streamer = AppStreamer()
     let callPanel = CallPanel()
     let mac = MacControl()
     let macMedia = MacMedia()
@@ -217,8 +206,6 @@ final class Bridge: ObservableObject {
         link.onStranger = { [notifier] name in
             notifier.info("Blocked a pairing attempt", "“\(name)” tried to connect. PhoneBridge only talks to your paired phone — use Forget phone first if you're switching phones.")
         }
-        streamer.onIdle = { [link] in link.send(["t": "debug_off"]) }
-        streamer.onSetupDone = { [link] in link.send(["t": "debug_off"]) }
         cast.notify = { [notifier] title, body in notifier.info(title, body) }
         link.askPairing = { code, name, decide in Task { @MainActor in self.askPairing(code, name, decide) } }
         link.pairingGone = { Task { @MainActor in self.closePairingAlert() } }
@@ -291,7 +278,6 @@ final class Bridge: ObservableObject {
         screenshots.start()
         statusBar.start(bridge: self)
         link.start()
-        streamer.start()
         commandServer.handle = { [weak self] req, reply in
             Task { @MainActor in
                 if let self { reply(self.runCommand(req)) } else { reply(["ok": false, "error": "PhoneBridge is quitting"]) }
@@ -349,71 +335,11 @@ final class Bridge: ObservableObject {
         phoneRinging.toggle() // optimistic; the phone confirms with ring_state
     }
 
-    func requestApps() {
-        if connected { send(["t": "apps_request"]) }
-    }
-
     func mediaCommand(_ cmd: String) { send(["t": "media_cmd", "cmd": cmd]) }
 
-    /// Open a phone app on the Mac. Preferred: its own window on a hidden screen (phone stays free) —
-    /// the phone switches Developer options on just for this. Fallback: casting the phone's screen.
-    func openApp(_ app: PhoneApp) {
-        startSession(open: { [streamer] in streamer.open(app) },
-                     fallback: { [cast] in cast.open(app: app.id, title: app.name) }, label: app.name)
-    }
-
+    /// The phone's screen in a window (cast from the phone).
     func mirror() {
-        let name = phoneName
-        startSession(open: { [streamer] in streamer.mirror(title: name) },
-                     fallback: { [cast] in cast.open(app: nil, title: name) }, label: name)
-    }
-
-    private var pendingOpen: (() -> Void)?
-    private var pendingFallback: (() -> Void)?
-
-    private func startSession(open: @escaping () -> Void, fallback: @escaping () -> Void, label: String) {
-        if streamer.serial != nil { return open() } // session already running
-        guard streamer.isPaired, streamer.status != .missingTools, connected else { return fallback() }
-        pendingOpen = open
-        pendingFallback = fallback
-        if streamer.status == .connecting { return } // already on its way; open this one when ready
-        notifier.info("Opening \(label)…", "Switching on wireless debugging on your phone")
-        send(["t": "debug_on"])
-        // If the phone never answers, don't leave you waiting.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
-            guard let self, self.pendingOpen != nil, self.streamer.serial == nil else { return }
-            self.runFallback("Couldn't reach the phone over Wi-Fi — showing its screen instead.")
-        }
-    }
-
-    private func handleDebugState(_ m: [String: Any]) {
-        guard pendingOpen != nil else { return }
-        guard m["on"] as? Bool == true else {
-            switch m["reason"] as? String {
-            case "no_wifi": runFallback("Your phone isn't on Wi-Fi (e.g. it's sharing a hotspot), so showing its screen instead.")
-            case "no_permission": runFallback("Finish the one-time setup in the PhoneBridge window to open apps separately.")
-            default: runFallback(nil)
-            }
-            return
-        }
-        streamer.connect { [weak self] serial in
-            guard let self else { return }
-            if serial != nil {
-                self.pendingOpen?()
-                self.pendingOpen = nil
-                self.pendingFallback = nil
-            } else {
-                self.send(["t": "debug_off"])
-                self.runFallback("Wireless debugging didn't connect — showing the phone's screen instead.")
-            }
-        }
-    }
-
-    private func runFallback(_ why: String?) {
-        if let why { notifier.info("Phone apps", why) }
-        pendingFallback?()
-        pendingOpen = nil
-        pendingFallback = nil
+        cast.open(title: phoneName)
     }
 
     /// Mirrors the "Type on Phone" text into the phone's focused text field (debounced).
@@ -509,7 +435,6 @@ final class Bridge: ObservableObject {
         case "theme":
             NSLog("PhoneBridge: phone theme -> %@", m["id"] as? String ?? "?")
             if let id = m["id"] as? String, let t = AppTheme.all.first(where: { $0.id == id }) { ThemeStore.shared.applyRemote(t) }
-        case "debug_state": handleDebugState(m)
         case "call":
             callPanel.update(m)
             if m["state"] as? String == "idle", !phone.calls.isEmpty { phone.refresh(.calls) }
@@ -556,12 +481,6 @@ final class Bridge: ObservableObject {
             if let addrs = m["addrs"] as? [String] { link.setRemoteHosts(addrs) }
         case "ring_state":
             phoneRinging = m["ringing"] as? Bool ?? false
-        case "apps":
-            apps = (m["apps"] as? [[String: Any]] ?? []).compactMap { a in
-                guard let pkg = a["pkg"] as? String, let name = a["name"] as? String else { return nil }
-                let icon = (a["icon"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap { NSImage(data: $0) }
-                return PhoneApp(id: pkg, name: name, icon: icon)
-            }
         case "sms_result":
             let ok = m["ok"] as? Bool ?? false
             notifier.info(ok ? "SMS sent" : "SMS failed", (m["error"] as? String).map { "\(m["to"] as? String ?? ""): \($0)" } ?? m["to"] as? String ?? "")

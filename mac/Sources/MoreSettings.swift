@@ -1,21 +1,21 @@
 import SwiftUI
 import AppKit
 
-/// The longer settings that used to sit on the main window: walk-away lock, phone apps, microphone, screenshots,
+/// The longer settings that used to sit on the main window: walk-away lock, microphone, screenshots,
 /// Tailscale, start at login. They live in Settings now so the main window stays clean.
 struct MoreSettingsView: View {
     @ObservedObject var bridge: Bridge
-    @ObservedObject var streamer: AppStreamer
     @ObservedObject private var presence = Bridge.shared.presence
     @ObservedObject private var mic = Bridge.shared.mic
     @ObservedObject private var screenshots = Bridge.shared.screenshots
     @ObservedObject private var ui = UIState.shared
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 16) {
             section("Lock when my phone walks away", "lock") { lockSection }
-            section("Phone apps & screen", "apps.iphone") { appsSection }
+            section("Phone screen", "rectangle.on.rectangle") {
+                Button("Show phone screen") { bridge.mirror() }.disabled(!bridge.connected)
+            }
             section("Phone as microphone", "mic") { micSection }
             section("Screenshots", "camera.viewfinder") {
                 Toggle("Send new Mac screenshots to the phone", isOn: $screenshots.enabled)
@@ -31,7 +31,6 @@ struct MoreSettingsView: View {
             }
         }
         .buttonStyle(PillButtonStyle())
-        .sheet(isPresented: $ui.showSetup) { StreamingSetupView(streamer: streamer, done: { ui.showSetup = false }) }
     }
 
     @ViewBuilder private var lockSection: some View {
@@ -43,27 +42,6 @@ struct MoreSettingsView: View {
                 ForEach(Presence.Sensitivity.allCases) { Text($0.label).tag($0) }
             }
             caption("Locks after 20 s without keyboard/mouse use while the phone is away; wakes the screen when it's back. Needs “Nearby devices” allowed on the phone.")
-        }
-    }
-
-    @ViewBuilder private var appsSection: some View {
-        HStack(spacing: 10) {
-            Button("Open apps…") { bridge.phone.tab = .apps; openWindow(id: "phone") }.buttonStyle(PillButtonStyle(prominent: true))
-            Button("Show phone screen") { bridge.mirror() }
-        }
-        .disabled(!bridge.connected)
-        switch streamer.status {
-        case .ready:
-            caption("Session running — Developer options are on until you close the last phone window. Clipboard syncs automatically.")
-        case .connecting:
-            caption("Connecting to your phone…")
-        case .idle:
-            caption("Apps open in their own windows while your phone stays free. PhoneBridge switches Developer options on only while a phone window is open (phone on Wi-Fi). On a hotspot it shows the phone's screen instead.")
-        case .notPaired:
-            caption("Right now apps open by showing the phone's screen. For apps in their own windows while your phone stays free, do the one-time setup (on Wi-Fi). Afterwards Developer options stay off except while you use a phone app here.")
-            Button("One-time setup…") { ui.showSetup = true }
-        case .missingTools:
-            caption("Needs adb and scrcpy: run  brew install --cask android-platform-tools  and  brew install scrcpy")
         }
     }
 

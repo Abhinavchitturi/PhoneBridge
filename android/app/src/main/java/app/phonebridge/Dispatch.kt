@@ -35,7 +35,6 @@ object Dispatch {
                 "clip" -> Clip.setFromMac(ctx, m.getString("text"))
                 "ring" -> Ringer.start(ctx)
                 "ring_stop" -> Ringer.stop(ctx)
-                "apps_request" -> AppList.send(ctx)
                 "mac_state" -> MacRemote.onState(m)
                 "update_hint" -> Updater.check(ctx, force = true)   // just connected to the Mac: look for a new version
                 "shortcuts" -> MacRemote.onShortcuts(m)
@@ -51,11 +50,9 @@ object Dispatch {
                 "photos_request" -> Photos.sendPage(ctx, m.optInt("offset", 0), m.optInt("limit", 60),
                     m.optString("album").takeIf { it.isNotEmpty() }, m.optString("kind", "all"))
                 "albums_request" -> Photos.sendAlbums(ctx)
-                "cast_start" -> ScreenCaster.request(ctx, m.optString("app").takeIf { it.isNotEmpty() })
+                "cast_start" -> ScreenCaster.request(ctx)
                 "cast_stop" -> ScreenCaster.stop()
                 "va" -> ScreenCaster.onAck(m.getInt("s"))
-                "debug_on" -> DevSwitch.on(ctx)
-                "debug_off" -> DevSwitch.off(ctx)
                 "cast_input" -> castInput(m)
                 "photos_delete" -> {
                     val arr = m.getJSONArray("ids")

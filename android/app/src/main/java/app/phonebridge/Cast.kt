@@ -38,7 +38,6 @@ object ScreenCaster {
 
     @Volatile var running = false
         private set
-    @Volatile var pendingApp: String? = null
 
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -61,9 +60,8 @@ object ScreenCaster {
     private var curRawW = 0
     private var curRawH = 0
 
-    /** The Mac asked to cast (optionally opening an app). The permission prompt needs to be on screen. */
-    fun request(ctx: Context, app: String?) {
-        pendingApp = app
+    /** The computer asked to cast. The permission prompt needs to be on screen. */
+    fun request(ctx: Context) {
         if (running) {
             return
         }
@@ -261,12 +259,12 @@ object ScreenCaster {
     }
 }
 
-/** Shows Android's cast permission prompt, then starts casting (and opens the requested app). */
+/** Shows Android's cast permission prompt, then starts casting. */
 class CastActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val mpm = getSystemService(MediaProjectionManager::class.java)
-        // Whole screen, no app picker: PhoneBridge already knows which app you clicked on the Mac and opens it.
+        // Whole screen, no app picker.
         val intent = if (Build.VERSION.SDK_INT >= 34) {
             mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
         } else {
@@ -280,9 +278,6 @@ class CastActivity : Activity() {
         if (resultCode == RESULT_OK && data != null) {
             try {
                 ScreenCaster.start(this, resultCode, data)
-                ScreenCaster.pendingApp?.let { pkg ->
-                    packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
             } catch (e: Exception) {
                 BridgeApp.recordError(this, "start casting", e)
                 Link.send("cast_state", "on" to false, "error" to (e.message ?: "couldn't start"))
@@ -290,7 +285,6 @@ class CastActivity : Activity() {
         } else {
             Link.send("cast_state", "on" to false, "error" to "Casting was cancelled on the phone")
         }
-        ScreenCaster.pendingApp = null
         finish()
     }
 }

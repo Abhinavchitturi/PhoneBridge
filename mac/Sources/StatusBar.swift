@@ -10,7 +10,7 @@ final class StatusBar {
 
     func start(bridge: Bridge) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.menu = NSHostingMenu(rootView: MenuContent(bridge: bridge, streamer: bridge.streamer))
+        item.menu = NSHostingMenu(rootView: MenuContent(bridge: bridge))
         if let button = item.button {
             let drop = DropView(frame: button.bounds)
             drop.autoresizingMask = [.width, .height]

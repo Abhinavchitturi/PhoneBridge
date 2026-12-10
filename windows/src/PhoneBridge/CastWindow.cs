@@ -30,15 +30,13 @@ internal sealed class CastWindow : Form
         Controls.Add(_host.View);
     }
 
-    public void Open(string? pkg, string title)
+    public void Open(string title)
     {
         Text = title;
         _host.Push("reset", new JsonObject());
         if (!Visible) Show();
         Activate();
-        var msg = new JsonObject { ["t"] = "cast_start" };
-        if (pkg != null) msg["app"] = pkg;
-        Send(msg);
+        Send(new JsonObject { ["t"] = "cast_start" });
     }
 
     public void Frame(JsonObject m) => _host.Push("v", new JsonObject { ["d"] = m["d"]?.DeepClone(), ["k"] = m["k"]?.DeepClone() });

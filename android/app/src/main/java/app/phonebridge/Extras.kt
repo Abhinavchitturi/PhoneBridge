@@ -374,62 +374,20 @@ object ImageClip {
 }
 
 /**
- * Developer options + Wireless debugging, switched on only while the Mac has a phone app open
- * (it asks with "debug_on"/"debug_off"). Needs WRITE_SECURE_SETTINGS, which the Mac grants once during
- * pairing. If the Mac disappears mid-session, everything is switched off after a minute anyway.
+ * Earlier versions switched Developer options and Wireless debugging on while a phone app was open on the
+ * computer. That feature is gone: if a phone was left with them on by us, switch them off once.
  */
 object DevSwitch {
-    private const val ADB_WIFI = "adb_wifi_enabled"
-    private val main = Handler(Looper.getMainLooper())
-    private val offIfStillGone = Runnable { if (!Link.isConnected) off(Link.app) }
-
-    private fun canControl(ctx: Context) =
-        ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-    /** Wireless debugging only works on a Wi-Fi network (not while the phone hosts a hotspot). */
-    private fun onWifi(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
-        return cm.allNetworks.any { n ->
-            cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
-        }
-    }
-
-    fun on(ctx: Context) {
-        val reason = when {
-            !canControl(ctx) -> "no_permission"
-            !onWifi(ctx) -> "no_wifi"
-            else -> null
-        }
-        if (reason != null) {
-            Link.send("debug_state", "on" to false, "reason" to reason)
-            return
-        }
-        val cr = ctx.contentResolver
-        android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
-        android.provider.Settings.Global.putInt(cr, ADB_WIFI, 1)
-        Prefs.get(ctx).edit().putBoolean("devByUs", true).apply()
-        Link.send("debug_state", "on" to true)
-    }
-
-    fun off(ctx: Context) {
-        main.removeCallbacks(offIfStillGone)
-        if (!canControl(ctx)) return
-        val cr = ctx.contentResolver
-        try {
-            android.provider.Settings.Global.putInt(cr, ADB_WIFI, 0)
-            android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0)
-        } catch (e: Exception) {
-            Log.w(TAG, "couldn't switch developer options off", e)
+    fun cleanUp(ctx: Context) {
+        if (!Prefs.get(ctx).getBoolean("devByUs", false)) return
+        if (ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                android.provider.Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0)
+                android.provider.Settings.Global.putInt(ctx.contentResolver, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0)
+            } catch (e: Exception) {
+                Log.w(TAG, "couldn't switch developer options off", e)
+            }
         }
         Prefs.get(ctx).edit().putBoolean("devByUs", false).apply()
-        Link.send("debug_state", "on" to false, "reason" to "off")
-    }
-
-    /** Link to the Mac dropped: if we turned debugging on, turn it off unless the Mac is back within a minute. */
-    fun onMacGone(ctx: Context) {
-        if (Prefs.get(ctx).getBoolean("devByUs", false)) {
-            main.removeCallbacks(offIfStillGone)
-            main.postDelayed(offIfStillGone, 60_000)
-        }
     }
 }

@@ -34,8 +34,7 @@ PhoneBridge connects a MacBook (macOS 27) to an Android phone (developed on a Sa
 - Device tab: battery (with time to full and low/full alerts), storage and largest videos, flashlight, ringer, Find my phone on a map.
 - ⌘K command palette to search everything on the phone.
 
-### Phone apps and screen on the Mac
-- Phone apps run in their own Mac windows via scrcpy over Wireless debugging (each on a hidden screen, so the phone stays free; debugging is on only during a session).
+### Phone screen on the Mac
 - Screen casting: the phone's screen streamed to the Mac as H.264 video.
 - Phone microphone can feed the BlackHole virtual audio device, so Zoom/Meet can use it as a mic.
 

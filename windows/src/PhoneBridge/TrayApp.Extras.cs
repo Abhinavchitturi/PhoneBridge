@@ -8,8 +8,7 @@ namespace PhoneBridge;
 
 /// <summary>
 /// The rest of the Mac's extras on Windows: lock when the phone walks away (Presence), the phone as a microphone,
-/// new PC screenshots → phone, Type on phone, the Explorer "Send to" entry, and phone apps / the phone's screen
-/// (scrcpy windows or the cast window).
+/// new PC screenshots → phone, Type on phone, the Explorer "Send to" entry, and the phone's screen (the cast window).
 /// </summary>
 internal sealed partial class TrayApp
 {
@@ -144,7 +143,6 @@ internal sealed partial class TrayApp
     {
         ExtrasChanged();
         InstallSendTo();
-        StreamInit();
     }
 
     /// <summary>New PC screenshots → phone (Win+PrtScn and Snipping Tool save them in Pictures\Screenshots).</summary>
@@ -216,113 +214,13 @@ internal sealed partial class TrayApp
         _typeDebounce.Start();
     }
 
-    // MARK: Phone apps and the phone's screen (App.swift openApp / mirror / startSession)
+    // MARK: The phone's screen (App.swift mirror)
 
-    private AppStreamer? _streamer;
     private CastWindow? _cast;
-    private Action? _pendingOpen, _pendingFallback;
 
-    private string StreamStatus => _streamer?.Status switch
-    {
-        AppStreamer.State.MissingTools => "missing", AppStreamer.State.Ready => "ready", AppStreamer.State.Connecting => "connecting",
-        AppStreamer.State.Idle => "idle", _ => "notPaired",
-    };
+    private void Mirror() => OpenCast(_phoneName);
 
-    private string StreamNote => _streamer?.Status switch
-    {
-        AppStreamer.State.Ready => "Session running — Developer options are on until you close the last phone window. Clipboard syncs automatically.",
-        AppStreamer.State.Connecting => "Connecting to your phone…",
-        AppStreamer.State.Idle => "Apps open in their own windows while your phone stays free. PhoneBridge switches Developer options on only while a phone window is open (phone on Wi-Fi). On a hotspot it shows the phone's screen instead.",
-        AppStreamer.State.MissingTools => "Right now apps open by showing the phone's screen. For apps in their own windows, install scrcpy (it includes adb): open a terminal and run  winget install Genymobile.scrcpy , then restart PhoneBridge.",
-        _ => "Right now apps open by showing the phone's screen. For apps in their own windows while your phone stays free, do the one-time setup (on Wi-Fi). Afterwards Developer options stay off except while you use a phone app here.",
-    } + (_streamer?.PairMessage is { } pm ? "\n" + pm : "");
-
-    private void StreamInit()
-    {
-        _streamer = new AppStreamer(() => _store.GetBool("adbPaired", false), v => _store.SetBool("adbPaired", v))
-        {
-            OnIdle = () => _ = _link.SendAsync("debug_off"),
-            OnSetupDone = () => _ = _link.SendAsync("debug_off"),
-            Changed = SchedulePhoneState,
-        };
-        _ = Task.Run(() => _ui.Post(_ => _streamer.Start(), null));
-    }
-
-    private void OpenApp(string pkg, string name)
-    {
-        StartSession(() => _streamer!.Open(pkg, name), () => OpenCast(pkg, name), name);
-    }
-
-    private void Mirror(string? _)
-    {
-        var name = _phoneName;
-        StartSession(() => _streamer!.Mirror(name), () => OpenCast(null, name), name);
-    }
-
-    private void StartSession(Action open, Action fallback, string label)
-    {
-        if (_streamer?.Serial != null) { open(); return; } // session already running
-        if (_streamer == null || !_streamer.IsPaired || _streamer.Status == AppStreamer.State.MissingTools || !_connected) { fallback(); return; }
-        _pendingOpen = open;
-        _pendingFallback = fallback;
-        if (_streamer.Status == AppStreamer.State.Connecting) return; // already on its way
-        _toasts.Info($"Opening {label}…", "Switching on wireless debugging on your phone");
-        _ = _link.SendAsync("debug_on");
-        var t = new System.Windows.Forms.Timer { Interval = 25_000 };
-        t.Tick += (_, _) =>
-        {
-            t.Dispose();
-            if (_pendingOpen != null && _streamer.Serial == null) RunFallback("Couldn't reach the phone over Wi-Fi — showing its screen instead.");
-        };
-        t.Start();
-    }
-
-    private void StreamDebugState(JsonObject m)
-    {
-        if (_pendingOpen == null) return;
-        if (!(m["on"] is JsonValue v && v.TryGetValue<bool>(out var on) && on))
-        {
-            RunFallback(PhoneLink.Str(m, "reason") switch
-            {
-                "no_wifi" => "Your phone isn't on Wi-Fi (e.g. it's sharing a hotspot), so showing its screen instead.",
-                "no_permission" => "Finish the one-time setup in Settings → Phone apps & screen to open apps separately.",
-                _ => null,
-            });
-            return;
-        }
-        _streamer!.Connect(serial =>
-        {
-            if (serial != null)
-            {
-                _pendingOpen?.Invoke();
-                _pendingOpen = _pendingFallback = null;
-            }
-            else
-            {
-                _ = _link.SendAsync("debug_off");
-                RunFallback("Wireless debugging didn't connect — showing the phone's screen instead.");
-            }
-        });
-    }
-
-    private void RunFallback(string? why)
-    {
-        if (why != null) _toasts.Info("Phone apps", why);
-        _pendingFallback?.Invoke();
-        _pendingOpen = _pendingFallback = null;
-    }
-
-    /// <summary>One-time setup: asks for the phone's Wireless debugging pairing address and code.</summary>
-    private void StreamSetup()
-    {
-        var w = EnsurePhoneWindow();
-        w?.Push("stream-setup", new JsonObject());
-    }
-
-    internal void StreamPair(string hostPort, string code) =>
-        _streamer?.Pair(hostPort, code, msg => { _phoneWin?.Push("stream-message", new JsonObject { ["text"] = msg }); SchedulePhoneState(); });
-
-    private void OpenCast(string? pkg, string title)
+    private void OpenCast(string title)
     {
         if (_window == null) return;
         if (_cast == null || _cast.IsDisposed)
@@ -332,7 +230,7 @@ internal sealed partial class TrayApp
                 Send = m => _ = _link.SendAsync(m),
             };
         }
-        _cast.Open(pkg, title);
+        _cast.Open(title);
     }
 
     /// <summary>A video frame from the phone ("v"), on the link's thread: ack straight away, draw on the UI thread.</summary>
@@ -346,7 +244,7 @@ internal sealed partial class TrayApp
     {
         if (PhoneLink.Str(m, "t") == "cast_diag") { _cast?.Diag(m); return; }
         var on = m["on"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-        if (on) { if (_cast == null || _cast.IsDisposed) OpenCast(null, _phoneName); _cast?.State(m); }
+        if (on) { if (_cast == null || _cast.IsDisposed) OpenCast(_phoneName); _cast?.State(m); }
         else
         {
             if (PhoneLink.Str(m, "error") is { } err) _toasts.Info("Phone screen not shown", err);

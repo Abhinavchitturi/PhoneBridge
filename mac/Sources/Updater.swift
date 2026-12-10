@@ -145,13 +145,13 @@ final class Updater: ObservableObject {
 
         let mount = work.appendingPathComponent("mnt")
         try fm.createDirectory(at: mount, withIntermediateDirectories: true)
-        let attach = AppStreamer.run("/usr/bin/hdiutil", ["attach", dmg.path, "-nobrowse", "-readonly", "-noverify", "-noautoopen", "-mountpoint", mount.path], timeout: 120)
+        let attach = Proc.run("/usr/bin/hdiutil", ["attach", dmg.path, "-nobrowse", "-readonly", "-noverify", "-noautoopen", "-mountpoint", mount.path], timeout: 120)
         guard attach.status == 0 else { throw UpdateError("Couldn't open the downloaded disk image.") }
-        defer { _ = AppStreamer.run("/usr/bin/hdiutil", ["detach", mount.path, "-force"], timeout: 60) }
+        defer { _ = Proc.run("/usr/bin/hdiutil", ["detach", mount.path, "-force"], timeout: 60) }
 
         let source = mount.appendingPathComponent("PhoneBridge.app")
         let staged = work.appendingPathComponent("PhoneBridge.app")
-        let copy = AppStreamer.run("/usr/bin/ditto", [source.path, staged.path], timeout: 120)
+        let copy = Proc.run("/usr/bin/ditto", [source.path, staged.path], timeout: 120)
         guard copy.status == 0 else { throw UpdateError("Couldn't copy the new app.") }
 
         let info = NSDictionary(contentsOf: staged.appendingPathComponent("Contents/Info.plist"))
@@ -159,10 +159,10 @@ final class Updater: ObservableObject {
               info?["CFBundleShortVersionString"] as? String == r.version else {
             throw UpdateError("The download wasn't the expected PhoneBridge \(r.version).")
         }
-        guard AppStreamer.run("/usr/bin/codesign", ["--verify", "--deep", staged.path], timeout: 60).status == 0 else {
+        guard Proc.run("/usr/bin/codesign", ["--verify", "--deep", staged.path], timeout: 60).status == 0 else {
             throw UpdateError("The new app's signature didn't check out.")
         }
-        _ = AppStreamer.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", staged.path], timeout: 30)
+        _ = Proc.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", staged.path], timeout: 30)
         return staged
     }
 
