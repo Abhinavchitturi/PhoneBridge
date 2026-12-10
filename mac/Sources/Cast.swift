@@ -145,15 +145,13 @@ final class CastWindow: NSObject, NSWindowDelegate {
     }
 
     /// Ask the phone to start casting, optionally opening an app.
-    func open(app: String?, title: String) {
+    func open(title: String) {
         if window == nil { makeWindow() }
         window?.title = title
         waiting?.isHidden = view?.hasFrame == true
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        var msg: [String: Any] = ["t": "cast_start"]
-        if let app { msg["app"] = app }
-        send(msg)
+        send(["t": "cast_start"])
     }
 
     private var phoneDiag = ""

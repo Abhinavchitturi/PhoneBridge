@@ -340,7 +340,7 @@ object Link {
             if (c.wasReady) preferLastUntil = System.currentTimeMillis() + PREFER_LAST_MS
         }
         setStatus(waitingText())
-        DevSwitch.onMacGone(app)
+        DevSwitch.cleanUp(app)
     }
 }
 

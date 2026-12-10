@@ -95,7 +95,7 @@ struct CommandPalette: View {
         }
         for (tab, title, icon) in [(PhoneStore.Tab.messages, "Messages", "bubble.left.and.bubble.right.fill"),
                                    (.photos, "Photos & Videos", "photo.on.rectangle.angled"), (.calls, "Calls", "phone.fill"),
-                                   (.apps, "Phone Apps", "square.grid.2x2.fill"), (.clipboard, "Clipboard history", "doc.on.clipboard.fill"),
+                                   (.clipboard, "Clipboard history", "doc.on.clipboard.fill"),
                                    (.device, "Device & storage", "iphone.gen3"),
                                    (.settings, "Settings", "gearshape.fill")] {
             action("go-\(title)", icon, "Go to \(title)") { store.tab = tab }
@@ -112,10 +112,6 @@ struct CommandPalette: View {
         for c in store.contacts where c.name.localizedCaseInsensitiveContains(q) || (!digits.isEmpty && c.number.filter(\.isNumber).contains(digits)) {
             out.append(PaletteItem(id: "c-\(c.id)", icon: "person.fill", title: c.name, subtitle: "Call \(c.number)", group: "Contacts") { store.dial(c.number) })
             if out.filter({ $0.group == "Contacts" }).count >= 5 { break }
-        }
-        for a in bridge.apps where a.name.localizedCaseInsensitiveContains(q) {
-            out.append(PaletteItem(id: "app-\(a.id)", icon: "square.grid.2x2.fill", title: a.name, subtitle: "Open on the Mac", group: "Apps") { bridge.openApp(a) })
-            if out.filter({ $0.group == "Apps" }).count >= 5 { break }
         }
         for p in store.photos where p.name.localizedCaseInsensitiveContains(q) {
             out.append(PaletteItem(id: "p-\(p.id)", icon: p.isVideo ? "film" : "photo", title: p.name, subtitle: p.isVideo ? "Video" : "Photo", group: "Photos") {
@@ -336,7 +332,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                MoreSettingsView(bridge: bridge, streamer: bridge.streamer)
+                MoreSettingsView(bridge: bridge)
                 section("Appearance", "paintpalette.fill", "Pick a theme. It changes the colours and the small drawings in the corner.") {
                     ThemePicker()
                 }

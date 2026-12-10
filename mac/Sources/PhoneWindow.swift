@@ -70,7 +70,7 @@ struct Contact: Identifiable {
 /// Messages / Photos / Calls data, requested from the phone on demand.
 @MainActor
 final class PhoneStore: ObservableObject {
-    enum Tab: Hashable { case messages, photos, calls, apps, clipboard, device, notifications, settings }
+    enum Tab: Hashable { case messages, photos, calls, clipboard, device, notifications, settings }
 
     @Published var tab: Tab = .messages
     @Published var threads: [SmsThread] = []
@@ -115,7 +115,6 @@ final class PhoneStore: ObservableObject {
     @Published var kind: MediaKind = .all
     @Published var hovered: Int64?
     @Published var dropTargeted = false
-    @Published var hoverKey: String?
     // ⌘K command palette
     @Published var paletteOpen = false
     @Published var paletteQuery = "" { didSet { paletteIndex = 0 } }
@@ -177,7 +176,7 @@ final class PhoneStore: ObservableObject {
             send(["t": "device_request"])
             send(["t": "biggest_request"])
         case .settings: send(["t": "autoreply_request"])
-        case .apps, .clipboard, .notifications: break
+        case .clipboard, .notifications: break
         }
     }
 

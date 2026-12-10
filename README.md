@@ -78,7 +78,7 @@ Open PhoneBridge on both devices on the same Wi-Fi (a phone hotspot works too). 
 - **Scan to Mac:** scan a document with the phone's camera, crop and clean it up, and it lands on your Mac.
 
 ### 💻 Your phone, on your Mac
-- **Phone apps in their own windows:** open any app from the phone in a window on your Mac and use it with your mouse and keyboard.
+- **Phone screen on your Mac:** show the phone's screen in a window on your Mac.
 - **Type from Mac:** type on your Mac keyboard into any text box on the phone (switch on the **PhoneBridge keyboard** on the phone first).
 - **Phone as a microphone** for Zoom, Meet or Teams on the Mac (uses the free [BlackHole](https://github.com/ExistentialAudio/BlackHole) virtual audio device).
 
@@ -138,15 +138,6 @@ PhoneBridge uses these permissions only for what they say: SMS for the Messages 
 - Some public and office networks block devices from seeing each other. Use the phone's hotspot or [Tailscale](https://tailscale.com) instead.
 - Tap **Search again** on the Mac.
 
-### Phone apps open as a mirrored screen instead of separate windows
-Separate app windows need a one-time setup on Wi-Fi. On the Mac, go to **Settings → Phone apps & screen → One-time setup**. It uses `adb` and `scrcpy`:
-```bash
-brew install --cask android-platform-tools
-```
-```bash
-brew install scrcpy
-```
-
 ---
 
 ## ⌨️ Command line and Shortcuts
@@ -186,7 +177,7 @@ flowchart LR
   subgraph Mac["Mac (Swift menu-bar app)"]
     direction TB
     ML["Link client"]
-    UI["Phone window<br/>Messages · Photos · Calls · Apps · Device"]
+    UI["Phone window<br/>Messages · Photos · Calls · Device"]
     NT["Notifications +<br/>reply pop-up"]
     ML --> UI
     ML --> NT

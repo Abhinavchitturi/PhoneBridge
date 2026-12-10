@@ -5,10 +5,10 @@
 
 const TABS = [
   ["messages", "Messages", "message"], ["photos", "Photos", "photo"], ["calls", "Calls", "call"],
-  ["apps", "Apps", "screen"], ["clipboard", "Clipboard", "clipboard"], ["device", "Device", "phone"],
+  ["clipboard", "Clipboard", "clipboard"], ["device", "Device", "phone"],
 ];
 const TITLES = {
-  messages: "Messages", photos: "Photos & Videos", calls: "Calls", apps: "Phone Apps", clipboard: "Clipboard & Notes",
+  messages: "Messages", photos: "Photos & Videos", calls: "Calls", clipboard: "Clipboard & Notes",
   device: "Device & Find My Phone", settings: "Settings", notifications: "Notification History",
 };
 
@@ -16,15 +16,15 @@ const TITLES = {
 let app = {
   connected: false, phoneName: "Phone", battery: null, charging: false, eta: null, ringing: false, dnd: false,
   history: [], clips: [], note: "", noteTs: 0, quickReplies: [], rules: { mutedApps: [], keywords: [], replyPopup: true },
-  settings: {}, streaming: "", micStatus: "Off", presence: "", version: "",
+  settings: {}, micStatus: "Off", presence: "", version: "",
 };
 const P = {
   tab: "messages", panel: false, threads: [], selectedThread: null, messages: [], drafts: {}, compose: null, readMarks: {},
   photos: [], photoTotal: 0, albums: [], album: null, kind: "all", loadingPhotos: false, selection: new Set(), selecting: false,
   downloaded: {}, progress: {}, viewing: null, extra: {}, slide: null,
   calls: [], contacts: [], device: null, biggest: [], location: null, locating: false, locationError: null,
-  autoreply: { on: false, text: "", contactsOnly: true, declined: true }, smsOn: true, apps: [],
-  search: { threads: "", contacts: "", apps: "", clips: "", history: "" }, palette: { open: false, q: "", index: 0 },
+  autoreply: { on: false, text: "", contactsOnly: true, declined: true }, smsOn: true,
+  search: { threads: "", contacts: "", clips: "", history: "" }, palette: { open: false, q: "", index: 0 },
 };
 try { P.readMarks = JSON.parse(localStorage.getItem("smsReadMarks") || "{}"); } catch (e) { /* private window */ }
 // Notifications: tucked into the right edge by default (hover to see them); the bell docks it in a wide window.
@@ -83,7 +83,6 @@ function refresh(tab) {
     case "calls": tx({ t: "call_log_request" }); if (!P.contacts.length) tx({ t: "contacts_request" }); break;
     case "device": tx({ t: "device_request" }); tx({ t: "biggest_request" }); break;
     case "settings": tx({ t: "autoreply_request" }); break;
-    case "apps": if (!P.apps.length) tx({ t: "apps_request" }); break;
   }
 }
 
@@ -346,19 +345,6 @@ function renderCalls() {
   }).join("") || `<div class="empty">${icon("call")}<span>No calls yet</span></div>`;
 }
 
-// ---------- Apps ----------
-function renderApps() {
-  const q = P.search.apps.trim().toLowerCase();
-  $("#app-search").placeholder = `Search ${P.apps.length} apps`;
-  const list = q ? P.apps.filter((a) => a.name.toLowerCase().includes(q)) : P.apps;
-  $("#apps-hint-text").textContent = app.streaming === "ready"
-    ? "Session running: each app opens in its own window here while your phone stays free."
-    : "Click an app to open it in its own window here. Your phone asks to start casting — tap Start (pick “One app” or “Entire screen”) and keep it unlocked. Control it with your mouse and keyboard.";
-  $("#appgrid").innerHTML = list.map((a) => `<button class="apptile" data-app="${esc(a.pkg)}" title="Open ${esc(a.name)} on this PC">
-    ${a.icon ? `<img src="data:image/png;base64,${a.icon}" alt="">` : avatar(a.name, 58)}<span>${esc(a.name)}</span></button>`).join("") ||
-    `<div class="empty" style="grid-column:1/-1">${icon("screen")}<b style="color:var(--text)">Loading apps…</b><span>Fetching the app list from your phone.</span></div>`;
-}
-
 // ---------- Clipboard & notes ----------
 function renderClipboard() {
   const q = P.search.clips.trim().toLowerCase();
@@ -507,9 +493,8 @@ function renderSettings() {
       `<div class="chkrow"><span>Lock when phone is</span><select class="field" id="presence-range" style="margin-left:auto">
         ${[["-65", "Close (a few steps)"], ["-75", "Medium (other side of the room)"], ["-85", "Far (another room)"]].map(([v, t]) => `<option value="${v}"${String(s.presenceRange || -75) === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>
       <p class="note">Locks after 20 s without keyboard/mouse use while the phone is away; wakes the screen when it's back. Needs Bluetooth on this PC and “Nearby devices” allowed on the phone.</p>`),
-    section("Phone apps & screen", "screen", "",
-      `<div class="row-btns"><button class="pill sm prominent" data-cmd="tab" data-tab="apps">Open apps…</button><button class="pill sm" data-cmd="mirror">Show phone screen</button>${app.streaming === "missing" ? "" : `<button class="pill sm" data-cmd="stream-setup">One-time setup…</button>`}</div>
-      <p class="note">${esc(app.streamingNote || "")}</p>`),
+    section("Phone screen", "screen", "",
+      `<div class="row-btns"><button class="pill sm" data-cmd="mirror">Show phone screen</button></div>`),
     section("Phone as microphone", "mic", "",
       `<div class="chkrow"><i class="dot${app.micActive ? "" : ""}" style="background:${app.micActive ? "var(--red)" : "rgba(235,235,245,.3)"}"></i><span>${esc(app.micStatus)}</span></div>
       <p class="note">Start it from the phone (🎙 Mic to computer). It plays into the free VB-CABLE virtual audio device — install it once from vb-audio.com/Cable, then pick “CABLE Output” as the microphone in Zoom, Meet or Teams.</p>`),
@@ -547,14 +532,13 @@ function paletteItems() {
   action("pin", "Find my phone", "Show it on a map", () => { setTab("device"); locate(); });
   action("torch", P.device && P.device.torch ? "Turn phone flashlight off" : "Turn phone flashlight on", "Remote flashlight", () => tx({ t: "torch", on: !(P.device && P.device.torch) }));
   action("play", "Start photo slideshow", "Full screen, every few seconds", () => { setTab("photos"); setTimeout(startSlideshow, 400); });
-  for (const [t, title, ic] of [["messages", "Messages", "message"], ["photos", "Photos & Videos", "photo"], ["calls", "Calls", "call"], ["apps", "Phone Apps", "screen"],
+  for (const [t, title, ic] of [["messages", "Messages", "message"], ["photos", "Photos & Videos", "photo"], ["calls", "Calls", "call"],
     ["clipboard", "Clipboard history", "clipboard"], ["device", "Device & storage", "phone"], ["settings", "Settings", "sliders"]]) action(ic, `Go to ${title}`, "", () => setTab(t));
   if (!ql) return out;
   const cap = (g, n) => out.filter((x) => x.group === g).length >= n;
   for (const t of P.threads) { if (cap("Messages", 4)) break; if (m(t.name || t.address) || m(t.snippet)) out.push({ ic: "message", title: t.name || t.address, sub: t.snippet, group: "Messages", run: () => { setTab("messages"); selectThread(t.thread); } }); }
   const dq = digits(q);
   for (const c of P.contacts) { if (cap("Contacts", 5)) break; if (m(c.name) || (dq && digits(c.number).includes(dq))) out.push({ ic: "person", title: c.name, sub: `Call ${c.number}`, group: "Contacts", run: () => dial(c.number) }); }
-  for (const a of P.apps) { if (cap("Apps", 5)) break; if (m(a.name)) out.push({ ic: "screen", title: a.name, sub: "Open on this PC", group: "Apps", run: () => send("open-app", { pkg: a.pkg, name: a.name }) }); }
   for (const p of P.photos) { if (cap("Photos", 3)) break; if (m(p.name)) out.push({ ic: "photo", title: p.name, sub: p.video ? "Video" : "Photo", group: "Photos", run: () => { setTab("photos"); view(p.id); } }); }
   for (const c of app.clips) { if (cap("Clipboard", 3)) break; if (m(c.text)) out.push({ ic: "clipboard", title: c.text.slice(0, 80).replace(/\n/g, " "), sub: "Copy again", group: "Clipboard", run: () => send("clip-copy", { id: c.id }) }); }
   return out;
@@ -581,21 +565,6 @@ function locate() {
   clearTimeout(locate.t);
   locate.t = setTimeout(() => { if (P.locating) { P.locating = false; P.locationError = "The phone didn't answer. Check it's awake and connected."; render(); } }, 25000);
   render();
-}
-
-// ---------- One-time setup for phone apps in their own windows (StreamingSetupView) ----------
-function showStreamSetup() {
-  $("#stream-sheet")?.remove();
-  document.body.insertAdjacentHTML("beforeend", `<div class="sheet-bg show" id="stream-sheet"><div class="sheet" style="width:420px">
-    <h4>Phone apps in their own windows</h4>
-    <p>One time only, with the phone on the same Wi-Fi:<br>1. On the phone: Settings → Developer options → Wireless debugging → <b>Pair device with pairing code</b>.<br>
-    2. Type the IP address &amp; port and the 6-digit code it shows here.<br>Afterwards PhoneBridge switches Developer options on only while you use a phone app here.</p>
-    <input class="field" id="sp-host" placeholder="IP address & port, e.g. 192.168.1.20:37099">
-    <input class="field" id="sp-code" placeholder="Pairing code" inputmode="numeric">
-    <p id="sp-msg" style="white-space:pre-wrap"></p>
-    <div class="row-btns"><button class="pill" data-cmd="stream-close">Close</button><button class="pill prominent" data-cmd="stream-pair">Pair</button></div>
-  </div></div>`);
-  setTimeout(() => $("#sp-host").focus(), 30);
 }
 
 // ---------- Sheet ----------
@@ -671,7 +640,7 @@ function render() {
     $("#off-search").style.display = busy ? "none" : "";
     return renderPanel();
   }
-  ({ messages: renderMessages, photos: renderPhotos, calls: renderCalls, apps: renderApps, clipboard: renderClipboard,
+  ({ messages: renderMessages, photos: renderPhotos, calls: renderCalls, clipboard: renderClipboard,
      device: renderDevice, notifications: renderHistory, settings: renderSettings })[tab]();
   renderPanel();
   renderViewer();
@@ -738,7 +707,6 @@ function onPhone(m) {
       else P.locationError = m.error === "permission" ? "Allow location on the phone: PhoneBridge → Find my phone, then choose “All the time”."
         : m.error === "off" ? "Location is switched off on the phone." : "No position yet. Make sure location is allowed “all the time” for PhoneBridge, then try again.";
       break;
-    case "apps": P.apps = (m.apps || []).filter((a) => a.pkg && a.name); break;
     default: return;
   }
   render();
@@ -759,7 +727,6 @@ document.addEventListener("click", (e) => {
   }
   if (ds.key) { $("#dial").value += ds.key; return renderCalls(); }
   if (ds.dial) return dial(ds.dial);
-  if (ds.app) return send("open-app", { pkg: ds.app, name: P.apps.find((a) => a.pkg === ds.app)?.name || ds.app });
   if (ds.quick) { const b = $("#composer-text"); b.value = ds.quick; autosize(b); b.focus(); return; }
   if (ds.to) { P.compose.to = ds.to; $(".suggest")?.remove(); $("#compose-to").value = ds.to; $("#composer-text").focus(); return; }
   if (ds.clipCopy) { send("clip-copy", { id: ds.clipCopy }); return toast("Copied — also on your phone's clipboard"); }
@@ -793,10 +760,8 @@ document.addEventListener("click", (e) => {
       return render();
     case "palette": return openPalette(!P.palette.open);
     case "dnd": return tx({ t: "phone_dnd", on: !app.dnd });
-    case "ring": case "send-files": case "mirror": case "reconnect": case "switch-here": case "open-log": case "quit": case "stream-setup":
+    case "ring": case "send-files": case "mirror": case "reconnect": case "switch-here": case "open-log": case "quit":
     case "update-install": case "update-check": return send(ds.cmd);
-    case "stream-pair": return send("stream-pair", { hostPort: $("#sp-host").value, code: $("#sp-code").value });
-    case "stream-close": $("#stream-sheet").remove(); return;
     case "new-message": P.compose = { to: "" }; P.selectedThread = null; return render();
     case "dial-thread": { const th = currentThread(); if (th) dial(th.address); return; }
     case "send-sms": return sendDraft();
@@ -819,7 +784,6 @@ document.addEventListener("click", (e) => {
     case "viewer-download": return send("photos-save", { ids: [P.viewing] });
     case "viewer-copy": return send("photo-copy", { id: P.viewing });
     case "viewer-delete": return askDelete([P.viewing]);
-    case "apps-refresh": P.apps = []; tx({ t: "apps_request" }); return renderApps();
     case "clip-clear": return send("clip-clear");
     case "note-todo": { const n = $("#note"); n.value += (n.value === "" || n.value.endsWith("\n") ? "" : "\n") + "☐ "; return noteEdited(); }
     case "note-copy": send("copy-text", { text: $("#note").value }); return toast("Note copied");
@@ -843,7 +807,6 @@ document.addEventListener("input", (e) => {
   const id = e.target.id;
   if (id === "thread-search") { P.search.threads = e.target.value; renderMessages(); }
   else if (id === "contact-search") { P.search.contacts = e.target.value; renderCalls(); }
-  else if (id === "app-search") { P.search.apps = e.target.value; renderApps(); }
   else if (id === "clip-search") { P.search.clips = e.target.value; renderClipboard(); }
   else if (id === "hist-search") { P.search.history = e.target.value; renderHistory(); }
   else if (id === "composer-text") { P.drafts[P.selectedThread || "new"] = e.target.value; autosize(e.target); }
@@ -926,8 +889,6 @@ onHost((m) => {
       if (m.tab === "photos" && m.slideshow) setTimeout(startSlideshow, 500);
       break;
     case "toast": toast(m.text); break;
-    case "stream-setup": showStreamSetup(); break;
-    case "stream-message": { const el = $("#sp-msg"); if (el) el.textContent = m.text; else toast(m.text); break; }
   }
 });
 
@@ -948,7 +909,6 @@ if (!host && window.__demo) {
   const now = Date.now(), min = 60000, day = 86400000;
   app = Object.assign(app, { connected: true, phoneName: "Pixel 9", battery: 76, charging: true, eta: "Full in 35 min", version: "0.23.0",
     quickReplies: ["Can't talk now — I'll call you back", "On my way", "OK 👍", "Thanks!"], settings: { batteryAlerts: true, autostart: true, screenshots: true, presence: false },
-    streamingNote: "Apps open by showing the phone's screen. For apps in their own windows, install scrcpy (winget install Genymobile.scrcpy) and do the one-time setup.",
     history: [
       { key: "a", active: true, canReply: true, app: "WhatsApp", title: "Maya", text: "Are we still on for dinner tonight? 🍝", date: now - 2 * min },
       { key: "b", active: true, app: "Gmail", title: "Your order has shipped", text: "Track your package: arriving Thursday.", date: now - 40 * min },
@@ -966,7 +926,6 @@ if (!host && window.__demo) {
   P.calls = [{ number: "+14155550134", name: "Maya Patel", type: "in", date: now - 3600000, duration: 312 }, { number: "+14155550111", name: null, type: "missed", date: now - day, duration: 0 },
     { number: "+14155550199", name: "Dad", type: "out", date: now - 2 * day, duration: 64 }];
   P.device = { total: 256e9, free: 92e9, images: 38e9, videos: 61e9, torch: false, ringer: "vibrate" };
-  P.apps = ["WhatsApp", "Instagram", "Spotify", "Maps", "Chrome", "Camera", "YouTube", "Gmail"].map((n) => ({ pkg: n.toLowerCase(), name: n }));
   P.albums = [{ id: "cam", name: "Camera", count: 2412 }, { id: "ss", name: "Screenshots", count: 318 }];
   P.photoTotal = 2412;
   const tile = (h) => { const c = document.createElement("canvas"); c.width = c.height = 120; const x = c.getContext("2d"); const g = x.createLinearGradient(0, 0, 120, 120); g.addColorStop(0, `hsl(${h},60%,55%)`); g.addColorStop(1, `hsl(${h + 40},60%,30%)`); x.fillStyle = g; x.fillRect(0, 0, 120, 120); return c.toDataURL("image/jpeg").split(",")[1]; };

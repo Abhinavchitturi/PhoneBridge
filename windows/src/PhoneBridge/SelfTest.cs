@@ -109,7 +109,7 @@ internal sealed partial class TrayApp
         OpenPhone("messages");
         _callCard?.Update(new JsonObject { ["t"] = "call", ["state"] = "ringing", ["name"] = "Self-test", ["number"] = "+10000000000", ["incoming"] = true });
         _chat?.Show(new JsonObject { ["t"] = "notif", ["id"] = "selftest", ["app"] = "PhoneBridge", ["title"] = "Self-test", ["text"] = "Checking the chat pop-up", ["reply"] = true });
-        OpenCast(null, "Self-test");
+        OpenCast("Self-test");
         _toasts.Info("PhoneBridge self-test", "Checking notifications");
         foreach (var theme in new[] { "batman", "midnight" }) SetTheme(theme, fromPhone: true);
     }
@@ -135,7 +135,6 @@ internal sealed partial class TrayApp
             """{"t":"contacts","contacts":[{"name":"Maya","number":"+15550134"}]}""",
             """{"t":"call_log","calls":[{"number":"+15550134","name":"Maya","type":"missed","date":1700000000000,"duration":0}]}""",
             """{"t":"device","total":256000000000,"free":90000000000,"images":30000000000,"videos":60000000000,"torch":false,"ringer":"normal"}""",
-            """{"t":"apps","apps":[{"pkg":"com.whatsapp","name":"WhatsApp"}]}""",
             """{"t":"ring_state","ringing":true}""",
             """{"t":"ring_state","ringing":false}""",
             """{"t":"call","state":"ringing","name":"Maya","number":"+15550134","incoming":true}""",

@@ -5,7 +5,6 @@ import SwiftUI
 
 struct MainView: View {
     @ObservedObject var bridge: Bridge
-    @ObservedObject var streamer: AppStreamer
     @ObservedObject private var presence = Bridge.shared.presence
     @ObservedObject private var mic = Bridge.shared.mic
     @ObservedObject private var screenshots = Bridge.shared.screenshots
@@ -190,120 +189,10 @@ struct TypeOnPhoneView: View {
     }
 }
 
-// MARK: - One-time Wireless debugging pairing
-
-struct StreamingSetupView: View {
-    @ObservedObject var streamer: AppStreamer
-    let done: () -> Void
-    @ObservedObject private var ui = UIState.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Set up phone apps on your Mac").font(.title3.bold())
-            VStack(alignment: .leading, spacing: 8) {
-                step(1, "Connect the phone to Wi-Fi (the same network as this Mac). It won't work while the phone is sharing a hotspot.")
-                step(2, "Phone: Settings → About phone → Software information → tap Build number 7 times.")
-                step(3, "Phone: Settings → Developer options → turn on Wireless debugging. If it won't turn on, switch off Auto Blocker (Settings → Security and privacy).")
-                step(4, "Tap Wireless debugging → Pair device with pairing code, and enter what it shows below.")
-                step(5, "That's it — PhoneBridge then switches Developer options off, and on again only while you use a phone app on the Mac.")
-            }
-            .font(.callout)
-            .fixedSize(horizontal: false, vertical: true)
-
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                GridRow {
-                    Text("IP address & port")
-                    TextField("192.168.1.23:37199", text: $ui.hostPort).textFieldStyle(.roundedBorder)
-                }
-                GridRow {
-                    Text("Pairing code")
-                    TextField("123456", text: $ui.code).textFieldStyle(.roundedBorder)
-                }
-            }
-
-            if let msg = streamer.pairMessage {
-                Text(msg).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack {
-                if case .ready = streamer.status {
-                    Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-                Spacer()
-                Button("Close") { done() }
-                Button("Pair") { streamer.pair(hostPort: ui.hostPort, code: ui.code) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(streamer.pairing)
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 480)
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text("\(n)").font(.callout.bold()).frame(width: 18, height: 18)
-                .background(Circle().fill(Color.accentColor.opacity(0.2)))
-            Text(text)
-        }
-    }
-}
-
-// MARK: - Apps grid
-
-struct AppsView: View {
-    @ObservedObject var bridge: Bridge
-    @ObservedObject var streamer: AppStreamer
-    @ObservedObject private var ui = UIState.shared
-
-    private var filtered: [PhoneApp] {
-        ui.search.isEmpty ? bridge.apps : bridge.apps.filter { $0.name.localizedCaseInsensitiveContains(ui.search) }
-    }
-
-    var body: some View {
-        Group {
-            if streamer.serial == nil {
-                ContentUnavailableView("Phone apps aren't set up yet", systemImage: "apps.iphone",
-                                       description: Text("Open the PhoneBridge window and choose Set up… under phone apps."))
-            } else if bridge.apps.isEmpty {
-                ProgressView("Loading apps from your phone…")
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 14) {
-                        ForEach(filtered) { app in
-                            Button { streamer.open(app) } label: {
-                                VStack(spacing: 6) {
-                                    if let icon = app.icon {
-                                        Image(nsImage: icon).resizable().frame(width: 52, height: 52)
-                                    } else {
-                                        RoundedRectangle(cornerRadius: 12).fill(.quaternary).frame(width: 52, height: 52)
-                                    }
-                                    Text(app.name).font(.caption).lineLimit(2).multilineTextAlignment(.center)
-                                        .frame(height: 30, alignment: .top)
-                                }
-                                .frame(width: 88)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(16)
-                }
-            }
-        }
-        .searchable(text: $ui.search, placement: .toolbar, prompt: "Search apps")
-        .frame(minWidth: 420, minHeight: 360)
-        .onAppear { bridge.requestApps() }
-    }
-}
-
 // MARK: - Menu bar menu
 
 struct MenuContent: View {
     @ObservedObject var bridge: Bridge
-    @ObservedObject var streamer: AppStreamer
     @ObservedObject var updater = Updater.shared
 
     var body: some View {

@@ -19,14 +19,14 @@ internal sealed partial class TrayApp
     [
         "sms_threads_request", "sms_thread_request", "sms_send", "albums_request", "photos_request", "photo_get", "photos_delete",
         "call_log_request", "contacts_request", "device_request", "biggest_request", "loc_request", "torch", "ringer", "phone_dnd",
-        "autoreply_request", "autoreply_set", "apps_request", "dismiss", "reply", "notif_action", "ring", "ring_stop",
+        "autoreply_request", "autoreply_set", "dismiss", "reply", "notif_action", "ring", "ring_stop",
     ];
 
     /// <summary>Phone messages the phone window shows.</summary>
     private static readonly HashSet<string> ForPhoneWindow =
     [
         "sms_threads", "sms_thread", "sms_new", "sms_state", "albums", "photos", "photos_deleted", "call_log", "contacts",
-        "autoreply", "device", "torch_state", "biggest", "loc", "apps",
+        "autoreply", "device", "torch_state", "biggest", "loc",
     ];
 
     private NotificationHistory _history = null!;
@@ -129,9 +129,6 @@ internal sealed partial class TrayApp
             case "cast_state": case "cast_diag":
                 CastMessage(m);
                 return true;
-            case "debug_state":
-                StreamDebugState(m);
-                return true;
         }
         return false;
     }
@@ -223,7 +220,6 @@ internal sealed partial class TrayApp
                     ["presence"] = _store.GetBool("presence", false), ["presenceRange"] = _store.Get("presenceRange")?.GetValue<int>() ?? -75,
                     ["screenshots"] = _store.GetBool("screenshots", true), ["autostart"] = _autoStart.Checked,
                 },
-                ["streaming"] = StreamStatus, ["streamingNote"] = StreamNote,
                 ["micStatus"] = _micStatus, ["micActive"] = _micActive, ["presence"] = PresenceStatus,
                 ["version"] = Version,
             },
@@ -250,10 +246,7 @@ internal sealed partial class TrayApp
             case "send-files": PickFiles(); break;
             case "reconnect": _link.Reconnect(); break;
             case "switch-here": SwitchHere(); break;
-            case "mirror": Mirror(null); break;
-            case "open-app": if (S("pkg") is { } pkg) OpenApp(pkg, S("name") ?? pkg); break;
-            case "stream-pair": StreamPair(S("hostPort") ?? "", S("code") ?? ""); break;
-            case "stream-setup": StreamSetup(); break;
+            case "mirror": Mirror(); break;
             case "open-log": Shell.Reveal(Path.Combine(Log.Dir, "phonebridge.log")); break;
             case "quit": Quit(); break;
             case "forget": Forget(confirmed: true); break;

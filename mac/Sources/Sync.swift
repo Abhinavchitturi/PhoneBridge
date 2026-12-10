@@ -9,7 +9,7 @@ final class ClipboardSync {
     var onText: (String, Bool) -> Void = { _, _ in }
     private var lastImageHash: Data?
     private var lastChange = NSPasteboard.general.changeCount
-    // Last text seen in either direction. scrcpy's clipboard sync and our link can both write the
+    // Last text seen in either direction. The phone can echo a clip straight back, writing the
     // same text back and forth; skipping repeats stops that from ping-ponging.
     private var lastText: String?
     private var timer: Timer?

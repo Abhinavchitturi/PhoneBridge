@@ -378,6 +378,6 @@ final class MacControl: ObservableObject {
 
     @discardableResult
     nonisolated static func shell(_ path: String, _ args: [String]) -> String {
-        AppStreamer.run(path, args, timeout: 30).output
+        Proc.run(path, args, timeout: 30).output
     }
 }

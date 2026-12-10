@@ -161,7 +161,6 @@ struct PhoneView: View {
         (.messages, "Messages", "bubble.left.and.bubble.right.fill"),
         (.photos, "Photos", "photo.on.rectangle.angled"),
         (.calls, "Calls", "phone.fill"),
-        (.apps, "Apps", "square.grid.2x2.fill"),
         (.clipboard, "Clipboard", "doc.on.clipboard.fill"),
         (.device, "Device", "iphone.gen3.radiowaves.left.and.right"),
     ]
@@ -171,7 +170,6 @@ struct PhoneView: View {
         case .messages: "Messages"
         case .photos: "Photos & Videos"
         case .calls: "Calls"
-        case .apps: "Phone Apps"
         case .clipboard: "Clipboard & Notes"
         case .device: "Device & Find My Phone"
         case .settings: "Settings"
@@ -340,7 +338,6 @@ struct PhoneView: View {
             case .messages: MessagesView(store: store)
             case .photos: PhotosView(store: store)
             case .calls: CallsView(store: store)
-            case .apps: PhoneAppsView(bridge: bridge, streamer: bridge.streamer, store: store)
             case .clipboard: ClipboardView(clips: bridge.clipHistory, store: store, note: bridge.note)
             case .device: DeviceView(store: store, bridge: bridge, battery: bridge.batteryWatch)
             case .settings:
@@ -797,82 +794,6 @@ struct CallsView: View {
         if c.name != nil { parts.insert(c.number, at: 0) }
         if c.duration > 0 { parts.append("\(c.duration / 60)m \(c.duration % 60)s") }
         return parts.joined(separator: " · ")
-    }
-}
-
-// MARK: - Apps on the phone
-
-struct PhoneAppsView: View {
-    @ObservedObject var bridge: Bridge
-    @ObservedObject var streamer: AppStreamer
-    @ObservedObject var store: PhoneStore
-    @ObservedObject private var ui = UIState.shared
-
-    private var filtered: [PhoneApp] {
-        ui.search.isEmpty ? bridge.apps : bridge.apps.filter { $0.name.localizedCaseInsensitiveContains(ui.search) }
-    }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                SearchField(placeholder: "Search \(bridge.apps.count) apps", text: $ui.search).frame(maxWidth: 360)
-                Button { bridge.requestApps() } label: {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .semibold))
-                        .frame(width: 36, height: 36).card(12)
-                }
-                .buttonStyle(.plain).help("Refresh")
-                Spacer()
-            }
-            if streamer.serial == nil {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkles").font(.title3).foregroundStyle(Theme.gradient)
-                    Text("Click an app to open it in its own window here. Your phone asks to start casting — tap Start (pick “One app” or “Entire screen”) and keep it unlocked. Control it with your mouse and keyboard.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card(18, fill: Theme.accent.opacity(0.10))
-            }
-            if bridge.apps.isEmpty {
-                EmptyState(icon: "square.grid.2x2.fill", title: "Loading apps…", subtitle: "Fetching the app list from your phone.")
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 150), spacing: 12)], spacing: 12) {
-                        ForEach(filtered) { app in tile(app) }
-                    }
-                    .padding(.bottom, 8)
-                }
-            }
-        }
-        .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 18)
-        .onAppear { if bridge.apps.isEmpty { bridge.requestApps() } }
-    }
-
-    private func tile(_ app: PhoneApp) -> some View {
-        let hovering = store.hoverKey == app.id
-        return Button { bridge.openApp(app) } label: {
-            VStack(spacing: 10) {
-                if let icon = app.icon {
-                    Image(nsImage: icon).resizable().frame(width: 58, height: 58)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                } else {
-                    Avatar(name: app.name, size: 58)
-                }
-                Text(app.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 16).padding(.horizontal, 8)
-            .card(20, fill: hovering ? Theme.accent.opacity(0.14) : Theme.card)
-            .overlay { if hovering { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.accent.opacity(0.5)) } }
-            .scaleEffect(hovering ? 1.04 : 1)
-            .shadow(color: .black.opacity(hovering ? 0.25 : 0), radius: 10, y: 5)
-            .animation(.easeOut(duration: 0.14), value: hovering)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { inside in
-            if inside { store.hoverKey = app.id } else if store.hoverKey == app.id { store.hoverKey = nil }
-        }
-        .help("Open \(app.name) on the Mac")
     }
 }
 
