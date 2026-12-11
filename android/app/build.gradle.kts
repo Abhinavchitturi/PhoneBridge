@@ -18,8 +18,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Same key as the builds already on the phone, so updates install over them without uninstalling.
-            signingConfig = signingConfigs.getByName("debug")
+            // Left unsigned here: release.sh signs it with the PhoneBridge release key and android/signing/lineage.bin,
+            // which proves the key took over from the old debug key, so phones with older builds still update.
         }
     }
 
