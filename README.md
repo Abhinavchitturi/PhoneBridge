@@ -249,6 +249,8 @@ gh release create v<version> release/PhoneBridge.dmg release/PhoneBridge.apk rel
 ```
 The plain-named `PhoneBridge.dmg`, `PhoneBridge.apk` and `PhoneBridge-Windows.exe` copies keep the download links at the top of this page pointing to the latest version, and all three apps update themselves from them.
 
+**Android release key.** `release.sh` signs the APK with the PhoneBridge release key, which is kept outside the repo in `~/.phonebridge-signing/` (`release.jks`, `signing.properties` with its password, plus `old-debug.keystore` and `lineage.bin`). Back that folder up somewhere safe: without it, no future APK can update the ones people already have. [`android/signing/lineage.bin`](android/signing/lineage.bin) records that this key took over from the debug key that signed 0.32 and earlier, so those installs update in place. Point `PHONEBRIDGE_SIGNING` at another folder to keep the key elsewhere. Debug builds (`./gradlew assembleDebug`) are still signed with your local debug key.
+
 ### Project layout
 
 | Folder | What's inside |
